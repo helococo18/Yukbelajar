@@ -1,0 +1,1471 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Main &amp; Belajar Ceria — Game Edukasi Preschool</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Fredoka & Nunito (bulat & ramah anak) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-pastel: #fffaf2;
+    }
+    body {
+      font-family: 'Fredoka', 'Nunito', sans-serif;
+      background-color: var(--bg-pastel);
+      background-image:
+        radial-gradient(#fde68a 1.5px, transparent 1.5px),
+        radial-gradient(#fbcfe8 1.5px, #fffaf2 1.5px);
+      background-size: 36px 36px;
+      background-position: 0 0, 18px 18px;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      touch-action: manipulation;
+    }
+    .btn-bouncy {
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease;
+    }
+    .btn-bouncy:active {
+      transform: scale(0.95) translateY(3px);
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .animate-shake {
+      animation: shake 0.45s ease-in-out;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.7); opacity: 0; }
+      70% { transform: scale(1.08); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float {
+      animation: floatSlow 3s ease-in-out infinite;
+    }
+    /* Confetti canvas overlay */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 60;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #fef3c7; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb { background: #fbbf24; border-radius: 999px; }
+    /* Canvas touch handling */
+    #trace-canvas {
+      touch-action: none;
+      cursor: crosshair;
+    }
+  </style>
+</head>
+<body class="min-h-screen text-slate-800 overflow-x-hidden">
+
+  <!-- Kanvas Confetti untuk perayaan bintang -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Toast Notifikasi Non-Blocking (pengganti alert) -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] hidden">
+    <div id="toast-inner" class="px-6 py-3 rounded-full shadow-xl border-2 border-white text-white font-semibold text-base md:text-lg flex items-center gap-2 bg-emerald-500 animate-pop">
+      <span id="toast-icon">✅</span>
+      <span id="toast-msg">Berhasil!</span>
+    </div>
+  </div>
+
+  <!-- App Container -->
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 min-h-screen flex flex-col">
+
+    <!-- Top Header Bar -->
+    <header class="flex items-center justify-between gap-3 mb-4 sm:mb-6">
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Tombol Kembali (tampil saat di dalam game / parent area) -->
+        <button id="btn-home" onclick="goHome()" class="hidden btn-bouncy bg-white hover:bg-amber-50 border-4 border-amber-300 text-amber-700 rounded-2xl px-4 py-2.5 shadow-md flex items-center gap-2 text-base sm:text-lg font-bold">
+          <span>🏠</span>
+          <span class="hidden sm:inline">Beranda</span>
+        </button>
+
+        <!-- Total Bintang Anak -->
+        <div class="bg-white/95 border-4 border-yellow-300 rounded-2xl px-3.5 py-2 shadow-md flex items-center gap-2">
+          <span class="text-2xl animate-float">⭐</span>
+          <span id="header-stars" class="text-xl sm:text-2xl font-bold text-amber-600">0</span>
+        </div>
+
+        <!-- Toggle Suara -->
+        <button id="btn-sound" onclick="toggleSound()" class="btn-bouncy bg-white hover:bg-sky-50 border-4 border-sky-200 text-sky-700 rounded-2xl p-2.5 shadow-md text-xl" title="Suara">
+          <span id="sound-icon">🔊</span>
+        </button>
+      </div>
+
+      <!-- Tombol Area Orang Tua (tahan 1 detik atau klik konfirmasi) -->
+      <button id="btn-parent-trigger"
+        class="btn-bouncy bg-slate-800 hover:bg-slate-700 text-white rounded-2xl px-3.5 sm:px-4 py-2.5 shadow-md flex items-center gap-2 text-sm sm:text-base font-semibold border-2 border-slate-600 relative overflow-hidden">
+        <span id="parent-hold-bar" class="absolute left-0 top-0 bottom-0 bg-amber-400/40 w-0 transition-none pointer-events-none"></span>
+        <span class="relative z-10">🔒</span>
+        <span class="relative z-10">Area Orang Tua</span>
+      </button>
+    </header>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 1: BERANDA UTAMA (DASHBOARD ANAK)                    -->
+    <!-- ========================================================= -->
+    <main id="view-home" class="flex-1 flex flex-col justify-center">
+      <div class="text-center mb-6 sm:mb-8">
+        <div class="inline-block bg-white/90 border-4 border-pink-200 rounded-full px-5 py-1.5 text-sm sm:text-base font-bold text-pink-500 shadow-sm mb-3">
+          🎈 Belajar Sambil Bermain • Usia 3 Tahun
+        </div>
+        <h1 class="text-3xl sm:text-5xl font-bold text-slate-800 tracking-tight drop-shadow-sm">
+          Main &amp; Belajar <span class="text-orange-500">Ceria!</span>
+        </h1>
+        <p class="text-slate-600 text-base sm:text-lg mt-2 font-medium">
+          Pilih permainan seru di bawah ini yuk!
+        </p>
+      </div>
+
+      <!-- 4 Kartu Menu Besar -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 max-w-3xl mx-auto w-full">
+        <!-- Kenal Angka -->
+        <button onclick="startQuickGame('kenal-angka')" class="btn-bouncy bg-gradient-to-br from-sky-200 to-blue-300 border-4 border-white rounded-3xl p-6 sm:p-8 shadow-xl text-left flex items-center gap-5 hover:brightness-105">
+          <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-white/90 flex items-center justify-center text-5xl sm:text-6xl shadow-inner shrink-0">
+            🦆
+          </div>
+          <div>
+            <div class="text-2xl sm:text-3xl font-bold text-blue-900">Kenal Angka</div>
+            <div class="text-blue-800/80 text-sm sm:text-base mt-1 font-semibold">Dengar suara &amp; pilih angkanya!</div>
+          </div>
+        </button>
+
+        <!-- Tebalkan Garis -->
+        <button onclick="startQuickGame('tebalkan')" class="btn-bouncy bg-gradient-to-br from-emerald-200 to-teal-300 border-4 border-white rounded-3xl p-6 sm:p-8 shadow-xl text-left flex items-center gap-5 hover:brightness-105">
+          <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-white/90 flex items-center justify-center text-5xl sm:text-6xl shadow-inner shrink-0">
+            ✏️
+          </div>
+          <div>
+            <div class="text-2xl sm:text-3xl font-bold text-teal-900">Tebalkan Garis</div>
+            <div class="text-teal-800/80 text-sm sm:text-base mt-1 font-semibold">Tulis angka 0–10 &amp; huruf A, B, C</div>
+          </div>
+        </button>
+
+        <!-- Cocokkan Pasangan -->
+        <button onclick="startQuickGame('cocokkan')" class="btn-bouncy bg-gradient-to-br from-pink-200 to-rose-300 border-4 border-white rounded-3xl p-6 sm:p-8 shadow-xl text-left flex items-center gap-5 hover:brightness-105">
+          <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-white/90 flex items-center justify-center text-5xl sm:text-6xl shadow-inner shrink-0">
+            🔗
+          </div>
+          <div>
+            <div class="text-2xl sm:text-3xl font-bold text-rose-900">Cocokkan Pasangan</div>
+            <div class="text-rose-800/80 text-sm sm:text-base mt-1 font-semibold">Ketuk &amp; tarik garis yang cocok!</div>
+          </div>
+        </button>
+
+        <!-- Hitung & Pilih -->
+        <button onclick="startQuickGame('hitung')" class="btn-bouncy bg-gradient-to-br from-amber-200 to-orange-300 border-4 border-white rounded-3xl p-6 sm:p-8 shadow-xl text-left flex items-center gap-5 hover:brightness-105">
+          <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-white/90 flex items-center justify-center text-5xl sm:text-6xl shadow-inner shrink-0">
+            🍎
+          </div>
+          <div>
+            <div class="text-2xl sm:text-3xl font-bold text-orange-900">Hitung &amp; Pilih</div>
+            <div class="text-orange-800/80 text-sm sm:text-base mt-1 font-semibold">Hitung buah lalu pilih angkanya!</div>
+          </div>
+        </button>
+      </div>
+
+      <!-- Modul Favorit dari Arsip (opsional jika ada) -->
+      <div id="home-fav-section" class="max-w-3xl mx-auto w-full mt-7 hidden">
+        <div class="flex items-center gap-2 mb-2.5 text-slate-700 font-bold text-base sm:text-lg">
+          <span>🌟</span>
+          <span>Modul Pilihan Bunda/Ayah</span>
+        </div>
+        <div id="home-fav-list" class="flex flex-wrap gap-3"></div>
+      </div>
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 2: MODE KENAL VISUAL ANGKA                           -->
+    <!-- ========================================================= -->
+    <section id="view-kenal-angka" class="hidden flex-1 flex flex-col">
+      <div class="bg-white/90 border-4 border-sky-200 rounded-3xl p-4 sm:p-6 shadow-xl flex-1 flex flex-col justify-between">
+        <!-- Header Soal -->
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <span id="ka-module-name" class="inline-block bg-sky-100 text-sky-700 font-bold px-3 py-1 rounded-full text-sm">Kenal Angka</span>
+            <h2 id="ka-prompt-text" class="text-2xl sm:text-3xl font-bold text-slate-800 mt-2">Mana angka 2?</h2>
+            <p id="ka-assoc-text" class="text-sky-600 font-semibold text-base sm:text-lg">Itu bebek berenang! 🦆</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="repeatKenalAngkaVoice()" class="btn-bouncy bg-sky-500 hover:bg-sky-600 text-white rounded-2xl px-4 py-3 shadow-md font-bold text-base sm:text-lg flex items-center gap-2">
+              <span>🔊</span>
+              <span>Ulangi Suara</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Pilihan Kartu Angka Besar -->
+        <div id="ka-choices" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-5 my-auto py-4"></div>
+
+        <!-- Progress Footer -->
+        <div class="flex items-center justify-between pt-3 border-t-2 border-dashed border-sky-100">
+          <span id="ka-progress" class="text-slate-600 font-bold text-base">Soal 1 / 5</span>
+          <div id="ka-stars-bar" class="flex gap-1 text-2xl"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 3: MODE TULIS / TEBALKAN (HTML5 CANVAS)              -->
+    <!-- ========================================================= -->
+    <section id="view-tebalkan" class="hidden flex-1 flex flex-col">
+      <div class="bg-white/95 border-4 border-emerald-200 rounded-3xl p-4 sm:p-5 shadow-xl flex-1 flex flex-col">
+        <!-- Info & Navigasi -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <span id="tr-module-name" class="inline-block bg-emerald-100 text-emerald-700 font-bold px-3 py-1 rounded-full text-sm">Tebalkan Garis</span>
+            <h2 id="tr-char-label" class="text-xl sm:text-2xl font-bold text-slate-800 mt-1">Tebalkan: Angka 1 (Lilin)</h2>
+          </div>
+          <button onclick="speakCurrentTrace()" class="btn-bouncy bg-emerald-500 hover:bg-emerald-600 text-white rounded-2xl px-3.5 py-2.5 shadow-md font-bold text-sm sm:text-base flex items-center gap-1.5">
+            <span>🔊</span>
+            <span>Dengar</span>
+          </button>
+        </div>
+
+        <!-- Area Kanvas Responsif -->
+        <div id="trace-wrapper" class="relative w-full flex-1 min-h-[260px] sm:min-h-[320px] bg-[#fffef7] border-4 border-dashed border-emerald-300 rounded-3xl overflow-hidden shadow-inner">
+          <canvas id="trace-canvas" class="w-full h-full block"></canvas>
+        </div>
+
+        <!-- Kontrol Warna & Tombol -->
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <!-- 4 Pilihan Warna Spidol -->
+          <div class="flex items-center gap-2 sm:gap-3 bg-slate-50 px-3 py-2 rounded-2xl border-2 border-slate-200">
+            <span class="text-xs sm:text-sm font-bold text-slate-500 hidden sm:inline">Warna:</span>
+            <button onclick="setTraceColor('#ef4444', this)" class="color-dot btn-bouncy w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-red-500 border-4 border-slate-800 shadow-md" aria-label="Merah"></button>
+            <button onclick="setTraceColor('#3b82f6', this)" class="color-dot btn-bouncy w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-blue-500 border-4 border-white shadow-md" aria-label="Biru"></button>
+            <button onclick="setTraceColor('#10b981', this)" class="color-dot btn-bouncy w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-emerald-500 border-4 border-white shadow-md" aria-label="Hijau"></button>
+            <button onclick="setTraceColor('#a855f7', this)" class="color-dot btn-bouncy w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-purple-500 border-4 border-white shadow-md" aria-label="Ungu"></button>
+          </div>
+
+          <!-- Tombol Aksi -->
+          <div class="flex items-center gap-2 flex-wrap">
+            <button onclick="clearTraceCanvas()" class="btn-bouncy bg-rose-100 hover:bg-rose-200 text-rose-700 border-2 border-rose-300 rounded-2xl px-4 py-2.5 font-bold text-sm sm:text-base">
+              🧽 Hapus
+            </button>
+            <button onclick="prevTraceItem()" class="btn-bouncy bg-slate-100 hover:bg-slate-200 text-slate-700 border-2 border-slate-300 rounded-2xl px-4 py-2.5 font-bold text-sm sm:text-base">
+              ⬅️ Sebelumnya
+            </button>
+            <button onclick="nextTraceItem()" class="btn-bouncy bg-emerald-500 hover:bg-emerald-600 text-white border-2 border-emerald-600 rounded-2xl px-4 py-2.5 font-bold text-sm sm:text-base shadow-md">
+              Berikutnya ➡️
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 4: MODE COCOKKAN PASANGAN (TAP-TO-MATCH)             -->
+    <!-- ========================================================= -->
+    <section id="view-cocokkan" class="hidden flex-1 flex flex-col">
+      <div class="bg-white/95 border-4 border-pink-200 rounded-3xl p-4 sm:p-6 shadow-xl flex-1 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <span id="mt-module-name" class="inline-block bg-pink-100 text-pink-700 font-bold px-3 py-1 rounded-full text-sm">Cocokkan Pasangan</span>
+            <h2 class="text-xl sm:text-2xl font-bold text-slate-800 mt-1">Ketuk 1 di kiri, lalu 1 di kanan yang cocok!</h2>
+          </div>
+          <button onclick="initMatchRound()" class="btn-bouncy bg-pink-100 hover:bg-pink-200 text-pink-700 border-2 border-pink-300 rounded-2xl px-4 py-2 font-bold text-sm sm:text-base">
+            🔄 Acak Ulang
+          </button>
+        </div>
+
+        <!-- Board dengan SVG overlay untuk garis penghubung -->
+        <div id="match-board" class="relative flex-1 grid grid-cols-2 gap-12 sm:gap-28 items-center my-auto py-2">
+          <svg id="match-svg" class="absolute inset-0 w-full h-full pointer-events-none z-10"></svg>
+          <div id="match-left" class="flex flex-col gap-3 sm:gap-4 relative z-20"></div>
+          <div id="match-right" class="flex flex-col gap-3 sm:gap-4 relative z-20"></div>
+        </div>
+
+        <div class="flex items-center justify-between pt-3 mt-3 border-t-2 border-dashed border-pink-100">
+          <span id="mt-progress" class="text-slate-600 font-bold text-base">Cocok: 0 / 4</span>
+          <span class="text-sm text-pink-600 font-semibold">Tip: Ketuk perlahan ya!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 5: MODE HITUNG & PILIH                               -->
+    <!-- ========================================================= -->
+    <section id="view-hitung" class="hidden flex-1 flex flex-col">
+      <div class="bg-white/95 border-4 border-amber-200 rounded-3xl p-4 sm:p-6 shadow-xl flex-1 flex flex-col justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <span id="ht-module-name" class="inline-block bg-amber-100 text-amber-700 font-bold px-3 py-1 rounded-full text-sm">Hitung &amp; Pilih</span>
+            <h2 id="ht-question" class="text-2xl sm:text-3xl font-bold text-slate-800 mt-1">Ada berapa gambar di bawah?</h2>
+          </div>
+          <button onclick="repeatHitungVoice()" class="btn-bouncy bg-amber-500 hover:bg-amber-600 text-white rounded-2xl px-4 py-2.5 shadow-md font-bold text-base flex items-center gap-2">
+            <span>🔊</span>
+            <span>Dengar</span>
+          </button>
+        </div>
+
+        <!-- Area Emoji Benda yang Dihitung -->
+        <div id="ht-items" class="bg-amber-50/80 border-4 border-dashed border-amber-200 rounded-3xl p-6 sm:p-8 min-h-[160px] flex flex-wrap items-center justify-center gap-3 sm:gap-5 text-5xl sm:text-7xl"></div>
+
+        <!-- 3 Pilihan Kartu Angka Besar -->
+        <div id="ht-choices" class="grid grid-cols-3 gap-4 sm:gap-6 mt-6"></div>
+
+        <div class="flex items-center justify-between pt-3 mt-4 border-t-2 border-dashed border-amber-100">
+          <span id="ht-progress" class="text-slate-600 font-bold text-base">Soal 1 / 5</span>
+          <div id="ht-stars-bar" class="flex gap-1 text-2xl"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 6: AREA ORANG TUA (GENERATOR, ARSIP, STATISTIK)      -->
+    <!-- ========================================================= -->
+    <section id="view-parent" class="hidden flex-1 flex flex-col">
+      <div class="bg-white border-4 border-slate-200 rounded-3xl p-4 sm:p-6 shadow-xl flex-1 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-2xl sm:text-3xl font-bold text-slate-800">👨‍👩‍👧 Area Orang Tua</h2>
+            <p class="text-slate-500 text-sm sm:text-base font-medium">Kelola modul belajar, buat paket soal otomatis, dan pantau perkembangan si kecil.</p>
+          </div>
+          <button onclick="goHome()" class="btn-bouncy bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl px-4 py-2 font-bold text-sm sm:text-base">
+            Tutup
+          </button>
+        </div>
+
+        <!-- Tab Navigasi -->
+        <div class="flex flex-wrap gap-2 mb-5 border-b-2 border-slate-100 pb-3">
+          <button id="tab-btn-create" onclick="switchParentTab('create')" class="btn-bouncy px-4 py-2.5 rounded-2xl font-bold text-sm sm:text-base bg-slate-800 text-white">
+            ➕ Buat Modul Baru
+          </button>
+          <button id="tab-btn-archive" onclick="switchParentTab('archive')" class="btn-bouncy px-4 py-2.5 rounded-2xl font-bold text-sm sm:text-base bg-slate-100 text-slate-700 hover:bg-slate-200">
+            🗂️ Arsip Modul
+          </button>
+          <button id="tab-btn-stats" onclick="switchParentTab('stats')" class="btn-bouncy px-4 py-2.5 rounded-2xl font-bold text-sm sm:text-base bg-slate-100 text-slate-700 hover:bg-slate-200">
+            📊 Statistik
+          </button>
+        </div>
+
+        <!-- TAB 1: BUAT MODUL BARU -->
+        <div id="parent-tab-create" class="max-w-xl">
+          <div class="space-y-4">
+            <div>
+              <label class="block text-sm font-bold text-slate-700 mb-1.5">Nama Modul</label>
+              <input id="gen-name" type="text" placeholder="Contoh: Latihan Angka 1–5 Minggu Ini"
+                class="w-full px-4 py-3 rounded-2xl border-2 border-slate-300 focus:border-sky-500 focus:outline-none text-base font-semibold bg-slate-50" />
+            </div>
+
+            <div>
+              <label class="block text-sm font-bold text-slate-700 mb-1.5">Pilih Kategori Permainan</label>
+              <select id="gen-category" onchange="updateGeneratorOptions()"
+                class="w-full px-4 py-3 rounded-2xl border-2 border-slate-300 focus:border-sky-500 focus:outline-none text-base font-semibold bg-slate-50">
+                <option value="kenal-angka">🦆 Kenal Visual Angka</option>
+                <option value="tebalkan">✏️ Tulis / Tebalkan Angka &amp; Huruf</option>
+                <option value="cocokkan">🔗 Cocokkan Pasangan</option>
+                <option value="hitung">🍎 Hitung &amp; Pilih</option>
+              </select>
+            </div>
+
+            <!-- Opsi Rentang Angka (untuk Kenal Angka, Tebalkan, Hitung) -->
+            <div id="gen-range-wrap">
+              <label class="block text-sm font-bold text-slate-700 mb-1.5">Rentang / Pilihan Materi</label>
+              <select id="gen-range" class="w-full px-4 py-3 rounded-2xl border-2 border-slate-300 focus:border-sky-500 focus:outline-none text-base font-semibold bg-slate-50">
+                <option value="1-3">Angka 1 – 3 (Pemula)</option>
+                <option value="1-5" selected>Angka 1 – 5 (Menengah)</option>
+                <option value="1-10">Angka 1 – 10 (Lengkap)</option>
+              </select>
+            </div>
+
+            <!-- Opsi Tema Pencocokan -->
+            <div id="gen-theme-wrap" class="hidden">
+              <label class="block text-sm font-bold text-slate-700 mb-1.5">Tema Pencocokan Pasangan</label>
+              <select id="gen-theme" class="w-full px-4 py-3 rounded-2xl border-2 border-slate-300 focus:border-sky-500 focus:outline-none text-base font-semibold bg-slate-50">
+                <option value="hewan-makanan">🐰 Hewan &amp; Makanannya</option>
+                <option value="benda-harian">👟 Benda Sehari-hari</option>
+                <option value="hewan-rumah">🐦 Hewan &amp; Rumahnya</option>
+              </select>
+            </div>
+
+            <button onclick="generateAndSaveModule()" class="btn-bouncy w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-105 text-white rounded-2xl px-6 py-3.5 shadow-lg font-bold text-lg flex items-center justify-center gap-2 mt-2">
+              <span>✨</span>
+              <span>Buat &amp; Simpan Modul</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 2: ARSIP MODUL -->
+        <div id="parent-tab-archive" class="hidden">
+          <div id="archive-list" class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4"></div>
+        </div>
+
+        <!-- TAB 3: STATISTIK -->
+        <div id="parent-tab-stats" class="hidden">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+            <div class="bg-amber-50 border-3 border-amber-200 rounded-2xl p-5 text-center">
+              <div class="text-4xl mb-1">⭐</div>
+              <div id="stat-stars" class="text-3xl font-bold text-amber-600">0</div>
+              <div class="text-sm font-bold text-slate-600">Total Bintang</div>
+            </div>
+            <div class="bg-sky-50 border-3 border-sky-200 rounded-2xl p-5 text-center">
+              <div class="text-4xl mb-1">🎮</div>
+              <div id="stat-games" class="text-3xl font-bold text-sky-600">0</div>
+              <div class="text-sm font-bold text-slate-600">Permainan Selesai</div>
+            </div>
+            <div class="bg-emerald-50 border-3 border-emerald-200 rounded-2xl p-5 text-center">
+              <div class="text-4xl mb-1">🗂️</div>
+              <div id="stat-modules" class="text-3xl font-bold text-emerald-600">0</div>
+              <div class="text-sm font-bold text-slate-600">Modul di Arsip</div>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-bold text-slate-700 text-base">Riwayat Bermain Terakhir</h3>
+              <button onclick="resetStats()" class="text-xs font-bold text-rose-500 hover:underline">Reset Statistik</button>
+            </div>
+            <ul id="stat-history" class="space-y-2 text-sm text-slate-600"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal Konfirmasi Area Orang Tua (opsional klik langsung) -->
+  <div id="parent-confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl border-4 border-amber-300 shadow-2xl max-w-sm w-full p-6 text-center animate-pop">
+      <div class="text-5xl mb-3">🔒</div>
+      <h3 class="text-2xl font-bold text-slate-800 mb-2">Masuk Area Orang Tua?</h3>
+      <p class="text-slate-600 text-sm sm:text-base mb-5">Untuk Ayah &amp; Bunda: buat modul baru, lihat arsip, atau cek bintang si kecil.</p>
+      <div class="flex gap-3">
+        <button onclick="closeParentModal()" class="btn-bouncy flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-2xl">Batal</button>
+        <button onclick="confirmEnterParent()" class="btn-bouncy flex-1 bg-slate-800 hover:bg-slate-700 text-white font-bold py-3 rounded-2xl">Masuk</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. DATA DASAR & KONFIGURASI
+    // =========================================================================
+    const STORAGE_KEY = 'preschool_game_ceria_v1';
+
+    const NUMBER_DATA = {
+      0: { word: 'nol', assoc: 'seperti donat bulat!', emoji: '🍩' },
+      1: { word: 'satu', assoc: 'seperti lilin!', emoji: '🕯️' },
+      2: { word: 'dua', assoc: 'itu bebek berenang!', emoji: '🦆' },
+      3: { word: 'tiga', assoc: 'seperti sayap kupu-kupu!', emoji: '🦋' },
+      4: { word: 'empat', assoc: 'seperti kursi terbalik!', emoji: '🪑' },
+      5: { word: 'lima', assoc: 'seperti kail pancing!', emoji: '🪝' },
+      6: { word: 'enam', assoc: 'seperti peluit atau rumah siput!', emoji: '🐌' },
+      7: { word: 'tujuh', assoc: 'seperti cangkul Pak Tani!', emoji: '⛏️' },
+      8: { word: 'delapan', assoc: 'seperti boneka salju!', emoji: '☃️' },
+      9: { word: 'sembilan', assoc: 'seperti balon bertali!', emoji: '🎈' },
+      10: { word: 'sepuluh', assoc: 'lilin dan donat!', emoji: '🕯️🍩' }
+    };
+
+    const TRACE_LETTERS = {
+      'A': { label: 'Huruf A (Apel)', emoji: '🍎', speech: 'Huruf A, seperti apel!' },
+      'B': { label: 'Huruf B (Bola)', emoji: '⚽', speech: 'Huruf B, seperti bola!' },
+      'C': { label: 'Huruf C (Ceri)', emoji: '🍒', speech: 'Huruf C, seperti ceri!' }
+    };
+
+    const MATCH_THEMES = {
+      'hewan-makanan': {
+        title: 'Hewan & Makanannya',
+        pairs: [
+          { id: 'kelinci', left: { emoji: '🐰', label: 'Kelinci' }, right: { emoji: '🥕', label: 'Wortel' } },
+          { id: 'monyet', left: { emoji: '🐵', label: 'Monyet' }, right: { emoji: '🍌', label: 'Pisang' } },
+          { id: 'lebah', left: { emoji: '🐝', label: 'Lebah' }, right: { emoji: '🌼', label: 'Bunga' } },
+          { id: 'kucing', left: { emoji: '🐱', label: 'Kucing' }, right: { emoji: '🐟', label: 'Ikan' } }
+        ]
+      },
+      'benda-harian': {
+        title: 'Benda Sehari-hari',
+        pairs: [
+          { id: 'sepatu', left: { emoji: '👟', label: 'Sepatu' }, right: { emoji: '🧦', label: 'Kaus Kaki' } },
+          { id: 'payung', left: { emoji: '☂️', label: 'Payung' }, right: { emoji: '🌧️', label: 'Hujan' } },
+          { id: 'sikat', left: { emoji: '🪥', label: 'Sikat Gigi' }, right: { emoji: '🦷', label: 'Gigi' } },
+          { id: 'sendok', left: { emoji: '🥄', label: 'Sendok' }, right: { emoji: '🥣', label: 'Mangkuk' } }
+        ]
+      },
+      'hewan-rumah': {
+        title: 'Hewan & Rumahnya',
+        pairs: [
+          { id: 'burung', left: { emoji: '🐦', label: 'Burung' }, right: { emoji: '🪹', label: 'Sarang' } },
+          { id: 'ikan', left: { emoji: '🐟', label: 'Ikan' }, right: { emoji: '🌊', label: 'Air' } },
+          { id: 'laba', left: { emoji: '🕷️', label: 'Laba-laba' }, right: { emoji: '🕸️', label: 'Jaring' } },
+          { id: 'beruang', left: { emoji: '🐻', label: 'Beruang' }, right: { emoji: '🕳️', label: 'Gua' } }
+        ]
+      }
+    };
+
+    const COUNT_EMOJIS = ['🍎', '🍓', '🍊', '⭐', '🦋', '🎈', '🌼', '🍌'];
+    const LINE_COLORS = ['#ef4444', '#3b82f6', '#10b981', '#a855f7', '#f59e0b'];
+
+    // Default starter state
+    function getDefaultState() {
+      return {
+        soundOn: true,
+        stats: {
+          totalStars: 0,
+          completedGames: 0,
+          history: []
+        },
+        modules: [
+          {
+            id: 'mod-default-1',
+            name: 'Kenal Angka 1–5',
+            category: 'kenal-angka',
+            range: '1-5',
+            favorite: true,
+            createdAt: new Date().toISOString()
+          },
+          {
+            id: 'mod-default-2',
+            name: 'Tebalkan 0, 1, 2 & A, B, C',
+            category: 'tebalkan',
+            range: '0-10-abc',
+            favorite: false,
+            createdAt: new Date().toISOString()
+          },
+          {
+            id: 'mod-default-3',
+            name: 'Hewan & Makanannya',
+            category: 'cocokkan',
+            theme: 'hewan-makanan',
+            favorite: true,
+            createdAt: new Date().toISOString()
+          },
+          {
+            id: 'mod-default-4',
+            name: 'Hitung Buah 1–5',
+            category: 'hitung',
+            range: '1-5',
+            favorite: false,
+            createdAt: new Date().toISOString()
+          }
+        ]
+      };
+    }
+
+    let appState = loadState();
+    let currentModule = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultState();
+        const parsed = JSON.parse(raw);
+        return {
+          ...getDefaultState(),
+          ...parsed,
+          stats: { ...getDefaultState().stats, ...(parsed.stats || {}) }
+        };
+      } catch (e) {
+        return getDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {}
+      document.getElementById('header-stars').textContent = appState.stats.totalStars;
+    }
+
+    function addStarAndLog(gameLabel, starsEarned = 1) {
+      appState.stats.totalStars += starsEarned;
+      appState.stats.completedGames += 1;
+      appState.stats.history.unshift({
+        label: gameLabel,
+        stars: starsEarned,
+        time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+      });
+      appState.stats.history = appState.stats.history.slice(0, 10);
+      saveState();
+    }
+
+    // =========================================================================
+    // 2. AUDIO, SPEECH API (id-ID), TOAST & CONFETTI
+    // =========================================================================
+    function toggleSound() {
+      appState.soundOn = !appState.soundOn;
+      document.getElementById('sound-icon').textContent = appState.soundOn ? '🔊' : '🔇';
+      saveState();
+      if (appState.soundOn) playChime('pop');
+    }
+
+    function speak(text) {
+      if (!appState.soundOn) return;
+      try {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = 'id-ID';
+          utter.rate = 0.9;
+          utter.pitch = 1.1;
+          window.speechSynthesis.speak(utter);
+        }
+      } catch (e) {}
+    }
+
+    function playChime(type = 'success') {
+      if (!appState.soundOn) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (type === 'success') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.12);
+          osc.frequency.exponentialRampToValueAtTime(1046.5, now + 0.25);
+          gain.gain.setValueAtTime(0.25, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.45);
+          osc.start(now);
+          osc.stop(now + 0.45);
+        } else if (type === 'wrong') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.exponentialRampToValueAtTime(180, now + 0.2);
+          gain.gain.setValueAtTime(0.2, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        } else {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(620, now);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+          osc.start(now);
+          osc.stop(now + 0.12);
+        }
+      } catch (e) {}
+    }
+
+    let toastTimer = null;
+    function showToast(msg, icon = '✅', bgClass = 'bg-emerald-500') {
+      const toast = document.getElementById('toast');
+      const inner = document.getElementById('toast-inner');
+      document.getElementById('toast-icon').textContent = icon;
+      document.getElementById('toast-msg').textContent = msg;
+      inner.className = `px-6 py-3 rounded-full shadow-xl border-2 border-white text-white font-semibold text-base md:text-lg flex items-center gap-2 ${bgClass} animate-pop`;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 2200);
+    }
+
+    // Simple lightweight confetti burst
+    function launchConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const colors = ['#f43f5e', '#fbbf24', '#34d399', '#60a5fa', '#a78bfa'];
+      const pieces = Array.from({ length: 42 }, () => ({
+        x: canvas.width / 2 + (Math.random() - 0.5) * 200,
+        y: canvas.height / 2,
+        vx: (Math.random() - 0.5) * 14,
+        vy: -Math.random() * 14 - 4,
+        size: Math.random() * 10 + 6,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        rot: Math.random() * 360,
+        vrot: (Math.random() - 0.5) * 12
+      }));
+      let frame = 0;
+      function anim() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pieces.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.45;
+          p.rot += p.vrot;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate((p.rot * Math.PI) / 180);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.7);
+          ctx.restore();
+        });
+        frame++;
+        if (frame < 75) requestAnimationFrame(anim);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      requestAnimationFrame(anim);
+    }
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function parseRange(rangeStr) {
+      if (rangeStr === '1-3') return [1, 2, 3];
+      if (rangeStr === '1-5') return [1, 2, 3, 4, 5];
+      if (rangeStr === '1-10') return [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+      return [1, 2, 3, 4, 5];
+    }
+
+    // =========================================================================
+    // 3. NAVIGASI VIEW
+    // =========================================================================
+    const VIEWS = ['home', 'kenal-angka', 'tebalkan', 'cocokkan', 'hitung', 'parent'];
+
+    function showView(name) {
+      VIEWS.forEach(v => {
+        const el = document.getElementById(`view-${v}`);
+        if (el) el.classList.toggle('hidden', v !== name);
+      });
+      document.getElementById('btn-home').classList.toggle('hidden', name === 'home');
+      if (name === 'home') renderHomeFavorites();
+    }
+
+    function goHome() {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      showView('home');
+    }
+
+    function startQuickGame(category) {
+      playChime('pop');
+      if (category === 'kenal-angka') {
+        playModule({ name: 'Kenal Angka 1–5', category: 'kenal-angka', range: '1-5' });
+      } else if (category === 'tebalkan') {
+        playModule({ name: 'Tebalkan 0–10 & A, B, C', category: 'tebalkan', range: '0-10-abc' });
+      } else if (category === 'cocokkan') {
+        playModule({ name: 'Hewan & Makanannya', category: 'cocokkan', theme: 'hewan-makanan' });
+      } else if (category === 'hitung') {
+        playModule({ name: 'Hitung & Pilih 1–5', category: 'hitung', range: '1-5' });
+      }
+    }
+
+    function playModule(mod) {
+      currentModule = mod;
+      if (mod.category === 'kenal-angka') {
+        showView('kenal-angka');
+        initKenalAngka(mod);
+      } else if (mod.category === 'tebalkan') {
+        showView('tebalkan');
+        initTebalkan(mod);
+      } else if (mod.category === 'cocokkan') {
+        showView('cocokkan');
+        initCocokkan(mod);
+      } else if (mod.category === 'hitung') {
+        showView('hitung');
+        initHitung(mod);
+      }
+    }
+
+    function renderHomeFavorites() {
+      const favs = appState.modules.filter(m => m.favorite);
+      const wrap = document.getElementById('home-fav-section');
+      const list = document.getElementById('home-fav-list');
+      if (!favs.length) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      wrap.classList.remove('hidden');
+      list.innerHTML = '';
+      const catEmoji = { 'kenal-angka': '🦆', 'tebalkan': '✏️', 'cocokkan': '🔗', 'hitung': '🍎' };
+      favs.slice(0, 4).forEach(m => {
+        const btn = document.createElement('button');
+        btn.className = 'btn-bouncy bg-white hover:bg-amber-50 border-3 border-amber-200 rounded-2xl px-4 py-2.5 shadow-md flex items-center gap-2 text-sm sm:text-base font-bold text-slate-700';
+        btn.innerHTML = `<span>${catEmoji[m.category] || '⭐'}</span><span>${m.name}</span>`;
+        btn.onclick = () => playModule(m);
+        list.appendChild(btn);
+      });
+    }
+
+    // =========================================================================
+    // 4. MODE KENAL VISUAL ANGKA
+    // =========================================================================
+    let kaState = { questions: [], idx: 0, correctCount: 0, locked: false };
+
+    function initKenalAngka(mod) {
+      document.getElementById('ka-module-name').textContent = mod.name;
+      const pool = parseRange(mod.range || '1-5');
+      kaState.questions = shuffle(pool).slice(0, Math.min(5, pool.length));
+      kaState.idx = 0;
+      kaState.correctCount = 0;
+      kaState.locked = false;
+      kaState.pool = pool;
+      renderKenalAngkaQuestion();
+    }
+
+    function renderKenalAngkaQuestion() {
+      const target = kaState.questions[kaState.idx];
+      const info = NUMBER_DATA[target];
+      document.getElementById('ka-prompt-text').textContent = `Mana angka ${target}?`;
+      document.getElementById('ka-assoc-text').textContent = `Petunjuk: ${info.assoc} ${info.emoji}`;
+      document.getElementById('ka-progress').textContent = `Soal ${kaState.idx + 1} / ${kaState.questions.length}`;
+      document.getElementById('ka-stars-bar').innerHTML =
+        kaState.questions.map((_, i) => `<span>${i < kaState.correctCount ? '⭐' : '☆'}</span>`).join('');
+
+      const choicesEl = document.getElementById('ka-choices');
+      choicesEl.innerHTML = '';
+      const displayNums = shuffle(kaState.pool);
+      const colors = [
+        'from-sky-100 to-blue-200 border-blue-300 text-blue-800',
+        'from-pink-100 to-rose-200 border-rose-300 text-rose-800',
+        'from-amber-100 to-yellow-200 border-amber-300 text-amber-800',
+        'from-emerald-100 to-teal-200 border-emerald-300 text-emerald-800',
+        'from-purple-100 to-violet-200 border-violet-300 text-violet-800'
+      ];
+
+      displayNums.forEach((n, i) => {
+        const btn = document.createElement('button');
+        btn.className = `btn-bouncy bg-gradient-to-br ${colors[i % colors.length]} border-4 rounded-3xl py-6 sm:py-8 shadow-lg flex flex-col items-center justify-center`;
+        btn.innerHTML = `<span class="text-5xl sm:text-6xl font-bold leading-none">${n}</span>`;
+        btn.onclick = () => checkKenalAngka(n, btn);
+        choicesEl.appendChild(btn);
+      });
+
+      kaState.locked = false;
+      repeatKenalAngkaVoice();
+    }
+
+    function repeatKenalAngkaVoice() {
+      const target = kaState.questions[kaState.idx];
+      if (target === undefined) return;
+      const info = NUMBER_DATA[target];
+      speak(`Mana angka ${info.word}? ${info.assoc}`);
+    }
+
+    function checkKenalAngka(picked, btn) {
+      if (kaState.locked) return;
+      const target = kaState.questions[kaState.idx];
+      if (picked === target) {
+        kaState.locked = true;
+        kaState.correctCount++;
+        playChime('success');
+        launchConfetti();
+        speak('Pintar sekali!');
+        showToast('Pintar sekali! ⭐', '🎉', 'bg-emerald-500');
+        btn.classList.add('ring-4', 'ring-emerald-400', 'scale-105');
+
+        setTimeout(() => {
+          kaState.idx++;
+          if (kaState.idx >= kaState.questions.length) {
+            addStarAndLog(currentModule.name, 2);
+            showToast('Hebat! Kamu dapat 2 Bintang!', '🏆', 'bg-amber-500');
+            speak('Hebat! Semua soal sudah selesai!');
+            initKenalAngka(currentModule);
+          } else {
+            renderKenalAngkaQuestion();
+          }
+        }, 1200);
+      } else {
+        playChime('wrong');
+        speak('Coba lagi yuk!');
+        btn.classList.remove('animate-shake');
+        void btn.offsetWidth;
+        btn.classList.add('animate-shake');
+      }
+    }
+
+    // =========================================================================
+    // 5. MODE TULIS / TEBALKAN ANGKA & HURUF (HTML5 CANVAS)
+    // =========================================================================
+    let traceItems = [];
+    let traceIdx = 0;
+    let traceColor = '#ef4444';
+    let isDrawing = false;
+    let lastPt = null;
+
+    function initTebalkan(mod) {
+      document.getElementById('tr-module-name').textContent = mod.name;
+      if (mod.range === '1-3') traceItems = ['1', '2', '3'];
+      else if (mod.range === '1-5') traceItems = ['1', '2', '3', '4', '5'];
+      else if (mod.range === '1-10') traceItems = ['0','1','2','3','4','5','6','7','8','9','10'];
+      else if (mod.range === 'abc') traceItems = ['A', 'B', 'C'];
+      else traceItems = ['0','1','2','3','4','5','6','7','8','9','10','A','B','C'];
+
+      traceIdx = 0;
+      setupTraceCanvasEvents();
+      setTimeout(() => {
+        resizeTraceCanvas();
+        drawTraceGuide();
+        speakCurrentTrace();
+      }, 60);
+    }
+
+    function getTraceLabel(ch) {
+      if (TRACE_LETTERS[ch]) return TRACE_LETTERS[ch].label;
+      const n = Number(ch);
+      const info = NUMBER_DATA[n];
+      return info ? `Angka ${ch} (${info.emoji} ${info.assoc})` : ch;
+    }
+
+    function speakCurrentTrace() {
+      const ch = traceItems[traceIdx];
+      if (!ch) return;
+      if (TRACE_LETTERS[ch]) speak(`Ayo tebalkan ${TRACE_LETTERS[ch].speech}`);
+      else {
+        const info = NUMBER_DATA[Number(ch)];
+        speak(`Ayo tebalkan angka ${info ? info.word : ch}`);
+      }
+    }
+
+    function setTraceColor(hex, btnEl) {
+      traceColor = hex;
+      document.querySelectorAll('.color-dot').forEach(el => {
+        el.classList.remove('border-slate-800');
+        el.classList.add('border-white');
+      });
+      if (btnEl) {
+        btnEl.classList.remove('border-white');
+        btnEl.classList.add('border-slate-800');
+      }
+      playChime('pop');
+    }
+
+    function resizeTraceCanvas() {
+      const wrap = document.getElementById('trace-wrapper');
+      const canvas = document.getElementById('trace-canvas');
+      if (!wrap || !canvas) return;
+      const rect = wrap.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+    }
+
+    function drawTraceGuide() {
+      const canvas = document.getElementById('trace-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const ch = traceItems[traceIdx];
+      document.getElementById('tr-char-label').textContent = `Tebalkan: ${getTraceLabel(ch)}`;
+
+      // Garis bantu horizontal tengah tipis
+      ctx.save();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([12, 12]);
+      ctx.beginPath();
+      ctx.moveTo(20, canvas.height / 2);
+      ctx.lineTo(canvas.width - 20, canvas.height / 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Outline / titik-titik besar di tengah
+      const fontSize = Math.min(canvas.height * 0.72, canvas.width * (ch.length > 1 ? 0.45 : 0.6));
+      ctx.save();
+      ctx.font = `700 ${fontSize}px 'Fredoka', sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillText(ch, canvas.width / 2, canvas.height / 2 + 6);
+
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 6;
+      ctx.setLineDash([14, 14]);
+      ctx.strokeText(ch, canvas.width / 2, canvas.height / 2 + 6);
+      ctx.restore();
+    }
+
+    function clearTraceCanvas() {
+      drawTraceGuide();
+      playChime('pop');
+    }
+
+    function prevTraceItem() {
+      traceIdx = (traceIdx - 1 + traceItems.length) % traceItems.length;
+      drawTraceGuide();
+      speakCurrentTrace();
+      playChime('pop');
+    }
+
+    function nextTraceItem() {
+      playChime('success');
+      launchConfetti();
+      if (traceIdx === traceItems.length - 1) {
+        addStarAndLog(currentModule.name, 1);
+        showToast('Hebat! Kamu dapat 1 Bintang!', '⭐', 'bg-amber-500');
+      }
+      traceIdx = (traceIdx + 1) % traceItems.length;
+      drawTraceGuide();
+      speakCurrentTrace();
+    }
+
+    let traceEventsBound = false;
+    function setupTraceCanvasEvents() {
+      if (traceEventsBound) return;
+      traceEventsBound = true;
+      const canvas = document.getElementById('trace-canvas');
+      const ctx = canvas.getContext('2d');
+
+      function getPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: clientX - rect.left, y: clientY - rect.top };
+      }
+
+      function start(e) {
+        e.preventDefault();
+        isDrawing = true;
+        lastPt = getPos(e);
+      }
+      function move(e) {
+        if (!isDrawing) return;
+        e.preventDefault();
+        const pt = getPos(e);
+        ctx.save();
+        ctx.strokeStyle = traceColor;
+        ctx.lineWidth = 22;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(lastPt.x, lastPt.y);
+        ctx.lineTo(pt.x, pt.y);
+        ctx.stroke();
+        ctx.restore();
+        lastPt = pt;
+      }
+      function end() {
+        isDrawing = false;
+        lastPt = null;
+      }
+
+      canvas.addEventListener('mousedown', start);
+      canvas.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', end);
+      canvas.addEventListener('touchstart', start, { passive: false });
+      canvas.addEventListener('touchmove', move, { passive: false });
+      window.addEventListener('touchend', end);
+
+      window.addEventListener('resize', () => {
+        if (!document.getElementById('view-tebalkan').classList.contains('hidden')) {
+          resizeTraceCanvas();
+          drawTraceGuide();
+        }
+      });
+    }
+
+    // =========================================================================
+    // 6. MODE COCOKKAN PASANGAN (TAP-TO-MATCH + GARIS SVG)
+    // =========================================================================
+    let mtState = { pairs: [], selectedLeft: null, matchedIds: [], lines: [] };
+
+    function initCocokkan(mod) {
+      document.getElementById('mt-module-name').textContent = mod.name;
+      const theme = MATCH_THEMES[mod.theme || 'hewan-makanan'] || MATCH_THEMES['hewan-makanan'];
+      mtState.pairs = theme.pairs;
+      initMatchRound();
+    }
+
+    function initMatchRound() {
+      mtState.selectedLeft = null;
+      mtState.matchedIds = [];
+      mtState.lines = [];
+      const leftList = shuffle(mtState.pairs);
+      const rightList = shuffle(mtState.pairs);
+      const leftEl = document.getElementById('match-left');
+      const rightEl = document.getElementById('match-right');
+      leftEl.innerHTML = '';
+      rightEl.innerHTML = '';
+      document.getElementById('match-svg').innerHTML = '';
+      document.getElementById('mt-progress').textContent = `Cocok: 0 / ${mtState.pairs.length}`;
+
+      leftList.forEach(p => {
+        const card = document.createElement('button');
+        card.dataset.id = p.id;
+        card.className = 'match-left-card btn-bouncy bg-rose-50 hover:bg-rose-100 border-4 border-rose-200 rounded-2xl p-3 sm:p-4 shadow-md flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-3';
+        card.innerHTML = `<span class="text-4xl sm:text-5xl">${p.left.emoji}</span><span class="text-sm sm:text-lg font-bold text-rose-900">${p.left.label}</span>`;
+        card.onclick = () => onSelectLeft(p.id, card);
+        leftEl.appendChild(card);
+      });
+
+      rightList.forEach(p => {
+        const card = document.createElement('button');
+        card.dataset.id = p.id;
+        card.className = 'match-right-card btn-bouncy bg-sky-50 hover:bg-sky-100 border-4 border-sky-200 rounded-2xl p-3 sm:p-4 shadow-md flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-3';
+        card.innerHTML = `<span class="text-4xl sm:text-5xl">${p.right.emoji}</span><span class="text-sm sm:text-lg font-bold text-sky-900">${p.right.label}</span>`;
+        card.onclick = () => onSelectRight(p.id, card);
+        rightEl.appendChild(card);
+      });
+
+      speak('Ketuk satu gambar di kiri, lalu ketuk pasangannya di kanan!');
+    }
+
+    function onSelectLeft(id, card) {
+      if (mtState.matchedIds.includes(id)) return;
+      playChime('pop');
+      document.querySelectorAll('.match-left-card').forEach(el => {
+        el.classList.remove('ring-4', 'ring-amber-400', 'scale-105');
+      });
+      mtState.selectedLeft = { id, card };
+      card.classList.add('ring-4', 'ring-amber-400', 'scale-105');
+    }
+
+    function onSelectRight(id, rightCard) {
+      if (!mtState.selectedLeft || mtState.matchedIds.includes(id)) return;
+      const { id: leftId, card: leftCard } = mtState.selectedLeft;
+
+      if (leftId === id) {
+        mtState.matchedIds.push(id);
+        const color = LINE_COLORS[(mtState.matchedIds.length - 1) % LINE_COLORS.length];
+        leftCard.classList.remove('ring-4', 'ring-amber-400', 'scale-105');
+        leftCard.classList.add('opacity-90', 'border-emerald-400', 'bg-emerald-50');
+        rightCard.classList.add('opacity-90', 'border-emerald-400', 'bg-emerald-50');
+        mtState.selectedLeft = null;
+
+        drawMatchLine(leftCard, rightCard, color);
+        playChime('success');
+        document.getElementById('mt-progress').textContent = `Cocok: ${mtState.matchedIds.length} / ${mtState.pairs.length}`;
+
+        if (mtState.matchedIds.length === mtState.pairs.length) {
+          launchConfetti();
+          speak('Yeay! Pintar sekali! Semua pasangan sudah cocok!');
+          showToast('Semua cocok! Kamu dapat 2 Bintang!', '🌟', 'bg-emerald-500');
+          addStarAndLog(currentModule.name, 2);
+        } else {
+          speak('Pintar sekali!');
+        }
+      } else {
+        playChime('wrong');
+        speak('Coba lagi yuk!');
+        rightCard.classList.remove('animate-shake');
+        void rightCard.offsetWidth;
+        rightCard.classList.add('animate-shake');
+      }
+    }
+
+    function drawMatchLine(leftCard, rightCard, color) {
+      const boardRect = document.getElementById('match-board').getBoundingClientRect();
+      const lRect = leftCard.getBoundingClientRect();
+      const rRect = rightCard.getBoundingClientRect();
+      const x1 = lRect.right - boardRect.left;
+      const y1 = lRect.top + lRect.height / 2 - boardRect.top;
+      const x2 = rRect.left - boardRect.left;
+      const y2 = rRect.top + rRect.height / 2 - boardRect.top;
+
+      const svg = document.getElementById('match-svg');
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', x1);
+      line.setAttribute('y1', y1);
+      line.setAttribute('x2', x2);
+      line.setAttribute('y2', y2);
+      line.setAttribute('stroke', color);
+      line.setAttribute('stroke-width', '8');
+      line.setAttribute('stroke-linecap', 'round');
+      svg.appendChild(line);
+    }
+
+    // =========================================================================
+    // 7. MODE HITUNG & PILIH
+    // =========================================================================
+    let htState = { questions: [], idx: 0, correctCount: 0, locked: false, pool: [] };
+
+    function initHitung(mod) {
+      document.getElementById('ht-module-name').textContent = mod.name;
+      const pool = parseRange(mod.range || '1-5');
+      htState.pool = pool;
+      htState.questions = shuffle(pool).slice(0, Math.min(5, pool.length));
+      htState.idx = 0;
+      htState.correctCount = 0;
+      renderHitungQuestion();
+    }
+
+    function renderHitungQuestion() {
+      const count = htState.questions[htState.idx];
+      const emoji = COUNT_EMOJIS[Math.floor(Math.random() * COUNT_EMOJIS.length)];
+      document.getElementById('ht-items').innerHTML =
+        Array.from({ length: count }, () => `<span class="animate-pop">${emoji}</span>`).join('');
+
+      document.getElementById('ht-progress').textContent = `Soal ${htState.idx + 1} / ${htState.questions.length}`;
+      document.getElementById('ht-stars-bar').innerHTML =
+        htState.questions.map((_, i) => `<span>${i < htState.correctCount ? '⭐' : '☆'}</span>`).join('');
+
+      // Buat 3 pilihan angka unik
+      const distractors = shuffle(htState.pool.filter(n => n !== count)).slice(0, 2);
+      while (distractors.length < 2) {
+        const extra = Math.max(1, count + distractors.length + 1);
+        if (!distractors.includes(extra)) distractors.push(extra);
+      }
+      const choices = shuffle([count, ...distractors]);
+      const choicesEl = document.getElementById('ht-choices');
+      choicesEl.innerHTML = '';
+
+      choices.forEach(n => {
+        const btn = document.createElement('button');
+        btn.className = 'btn-bouncy bg-gradient-to-br from-amber-100 to-orange-200 border-4 border-white rounded-3xl py-6 sm:py-8 shadow-lg text-5xl sm:text-6xl font-bold text-orange-900';
+        btn.textContent = n;
+        btn.onclick = () => checkHitung(n, btn);
+        choicesEl.appendChild(btn);
+      });
+
+      htState.locked = false;
+      repeatHitungVoice();
+    }
+
+    function repeatHitungVoice() {
+      speak('Yuk hitung bersama, ada berapa gambar di layar?');
+    }
+
+    function checkHitung(picked, btn) {
+      if (htState.locked) return;
+      const target = htState.questions[htState.idx];
+      if (picked === target) {
+        htState.locked = true;
+        htState.correctCount++;
+        playChime('success');
+        launchConfetti();
+        speak(`Benar! Ada ${NUMBER_DATA[target]?.word || target}!`);
+        showToast(`Benar! Jumlahnya ${target} ⭐`, '🎉', 'bg-emerald-500');
+        btn.classList.add('ring-4', 'ring-emerald-400', 'scale-105');
+
+        setTimeout(() => {
+          htState.idx++;
+          if (htState.idx >= htState.questions.length) {
+            addStarAndLog(currentModule.name, 2);
+            showToast('Hebat! Kamu dapat 2 Bintang!', '🏆', 'bg-amber-500');
+            initHitung(currentModule);
+          } else {
+            renderHitungQuestion();
+          }
+        }, 1250);
+      } else {
+        playChime('wrong');
+        speak('Coba hitung lagi yuk!');
+        btn.classList.remove('animate-shake');
+        void btn.offsetWidth;
+        btn.classList.add('animate-shake');
+      }
+    }
+
+    // =========================================================================
+    // 8. AREA ORANG TUA (HOLD 1 DETIK / KONFIRMASI, GENERATOR, ARSIP, STATS)
+    // =========================================================================
+    (function setupParentTrigger() {
+      const btn = document.getElementById('btn-parent-trigger');
+      const bar = document.getElementById('parent-hold-bar');
+      let timer = null;
+      let held = false;
+
+      function startHold() {
+        held = false;
+        bar.style.transition = 'width 1s linear';
+        bar.style.width = '100%';
+        timer = setTimeout(() => {
+          held = true;
+          resetBar();
+          confirmEnterParent();
+        }, 1000);
+      }
+
+      function cancelHold() {
+        clearTimeout(timer);
+        resetBar();
+      }
+
+      function resetBar() {
+        bar.style.transition = 'none';
+        bar.style.width = '0%';
+      }
+
+      btn.addEventListener('mousedown', startHold);
+      btn.addEventListener('touchstart', startHold, { passive: true });
+      btn.addEventListener('mouseup', () => {
+        cancelHold();
+        if (!held) openParentModal();
+      });
+      btn.addEventListener('mouseleave', cancelHold);
+      btn.addEventListener('touchend', cancelHold);
+    })();
+
+    function openParentModal() {
+      const m = document.getElementById('parent-confirm-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    function closeParentModal() {
+      const m = document.getElementById('parent-confirm-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+    function confirmEnterParent() {
+      closeParentModal();
+      playChime('pop');
+      showView('parent');
+      switchParentTab('create');
+    }
+
+    function switchParentTab(tab) {
+      ['create', 'archive', 'stats'].forEach(t => {
+        document.getElementById(`parent-tab-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (t === tab) {
+          btn.className = 'btn-bouncy px-4 py-2.5 rounded-2xl font-bold text-sm sm:text-base bg-slate-800 text-white';
+        } else {
+          btn.className = 'btn-bouncy px-4 py-2.5 rounded-2xl font-bold text-sm sm:text-base bg-slate-100 text-slate-700 hover:bg-slate-200';
+        }
+      });
+      if (tab === 'archive') renderArchive();
+      if (tab === 'stats') renderStats();
+    }
+
+    function updateGeneratorOptions() {
+      const cat = document.getElementById('gen-category').value;
+      const rangeWrap = document.getElementById('gen-range-wrap');
+      const themeWrap = document.getElementById('gen-theme-wrap');
+      if (cat === 'cocokkan') {
+        rangeWrap.classList.add('hidden');
+        themeWrap.classList.remove('hidden');
+      } else {
+        rangeWrap.classList.remove('hidden');
+        themeWrap.classList.add('hidden');
+      }
+    }
+
+    function generateAndSaveModule() {
+      const nameInput = document.getElementById('gen-name').value.trim();
+      const cat = document.getElementById('gen-category').value;
+      const range = document.getElementById('gen-range').value;
+      const theme = document.getElementById('gen-theme').value;
+
+      const defaultNames = {
+        'kenal-angka': `Kenal Angka ${range}`,
+        'tebalkan': `Tebalkan Angka ${range}`,
+        'cocokkan': MATCH_THEMES[theme]?.title || 'Cocokkan Pasangan',
+        'hitung': `Hitung & Pilih ${range}`
+      };
+
+      const newMod = {
+        id: 'mod-' + Date.now(),
+        name: nameInput || defaultNames[cat],
+        category: cat,
+        range: cat === 'cocokkan' ? null : range,
+        theme: cat === 'cocokkan' ? theme : null,
+        favorite: false,
+        createdAt: new Date().toISOString()
+      };
+
+      appState.modules.unshift(newMod);
+      saveState();
+      document.getElementById('gen-name').value = '';
+      playChime('success');
+      showToast('Modul baru berhasil disimpan!', '✨', 'bg-emerald-500');
+      switchParentTab('archive');
+    }
+
+    function renderArchive() {
+      const list = document.getElementById('archive-list');
+      if (!appState.modules.length) {
+        list.innerHTML = `<div class="col-span-full text-center text-slate-500 py-8 font-semibold">Belum ada modul. Buat di tab "Buat Modul Baru" ya!</div>`;
+        return;
+      }
+      const catLabels = {
+        'kenal-angka': '🦆 Kenal Angka',
+        'tebalkan': '✏️ Tebalkan Garis',
+        'cocokkan': '🔗 Cocokkan',
+        'hitung': '🍎 Hitung & Pilih'
+      };
+      list.innerHTML = '';
+      appState.modules.forEach(m => {
+        const card = document.createElement('div');
+        card.className = 'bg-slate-50 border-2 border-slate-200 rounded-2xl p-4 flex flex-col justify-between gap-3';
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="text-xs font-bold bg-white border border-slate-200 text-slate-600 px-2.5 py-0.5 rounded-full">${catLabels[m.category] || m.category}</span>
+              <h4 class="text-lg font-bold text-slate-800 mt-1.5">${m.name}</h4>
+            </div>
+            <button onclick="toggleFavorite('${m.id}')" class="btn-bouncy text-2xl" title="Favorit">
+              ${m.favorite ? '⭐' : '☆'}
+            </button>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="playModuleById('${m.id}')" class="btn-bouncy flex-1 bg-sky-500 hover:bg-sky-600 text-white rounded-xl py-2 font-bold text-sm">
+              ▶️ Mainkan
+            </button>
+            <button onclick="deleteModule('${m.id}')" class="btn-bouncy bg-rose-100 hover:bg-rose-200 text-rose-700 rounded-xl px-3 py-2 font-bold text-sm">
+              🗑️ Hapus
+            </button>
+          </div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function playModuleById(id) {
+      const m = appState.modules.find(x => x.id === id);
+      if (m) playModule(m);
+    }
+
+    function toggleFavorite(id) {
+      const m = appState.modules.find(x => x.id === id);
+      if (m) {
+        m.favorite = !m.favorite;
+        saveState();
+        renderArchive();
+        playChime('pop');
+      }
+    }
+
+    function deleteModule(id) {
+      appState.modules = appState.modules.filter(x => x.id !== id);
+      saveState();
+      renderArchive();
+      showToast('Modul dihapus dari arsip', '🗑️', 'bg-slate-700');
+    }
+
+    function renderStats() {
+      document.getElementById('stat-stars').textContent = appState.stats.totalStars;
+      document.getElementById('stat-games').textContent = appState.stats.completedGames;
+      document.getElementById('stat-modules').textContent = appState.modules.length;
+      const histEl = document.getElementById('stat-history');
+      if (!appState.stats.history.length) {
+        histEl.innerHTML = `<li class="text-slate-400 italic">Belum ada riwayat bermain hari ini.</li>`;
+        return;
+      }
+      histEl.innerHTML = appState.stats.history.map(h => `
+        <li class="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-slate-100">
+          <span class="font-bold text-slate-700">${h.label}</span>
+          <span class="text-amber-600 font-bold">+${h.stars} ⭐ <span class="text-slate-400 text-xs font-normal ml-1">${h.time}</span></span>
+        </li>
+      `).join('');
+    }
+
+    function resetStats() {
+      appState.stats = { totalStars: 0, completedGames: 0, history: [] };
+      saveState();
+      renderStats();
+      showToast('Statistik direset', '🔄', 'bg-slate-700');
+    }
+
+    // Inisialisasi awal
+    saveState();
+    document.getElementById('sound-icon').textContent = appState.soundOn ? '🔊' : '🔇';
+    renderHomeFavorites();
+  </script>
+</body>
+</html>
